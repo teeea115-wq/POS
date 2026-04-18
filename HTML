@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POS System — Flow การทำงาน</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f4f0;
+    color: #1a1a18;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    background: #fff;
+    border-bottom: 1px solid #e0dfd8;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-icon { font-size: 24px; }
+  .header-title { font-size: 18px; font-weight: 600; color: #1a1a18; }
+  .header-sub { font-size: 13px; color: #73726c; margin-top: 2px; }
+
+  /* Main */
+  .main { max-width: 740px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 8px; margin-bottom: 28px; flex-wrap: wrap; }
+  .tab {
+    padding: 9px 20px;
+    border-radius: 24px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1.5px solid #d3d1c7;
+    background: #fff;
+    color: #5f5e5a;
+    transition: all .2s;
+    user-select: none;
+  }
+  .tab:hover { border-color: #888780; color: #2c2c2a; }
+  .tab.on { color: #fff; border-color: transparent; }
+  .tab[data-t="0"].on { background: #534AB7; }
+  .tab[data-t="1"].on { background: #0F6E56; }
+  .tab[data-t="2"].on { background: #993C1D; }
+
+  /* Panel */
+  .panel { display: none; }
+  .panel.on { display: block; }
+
+  /* Flow header */
+  .flow-title { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  .flow-sub { font-size: 14px; color: #5f5e5a; margin-bottom: 20px; line-height: 1.6; }
+
+  /* Actor pills */
+  .actors { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+  .actor {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 20px;
+    font-size: 12px; font-weight: 500; border: 1px solid;
+  }
+  .actor.u { background: #EEEDFE; border-color: #AFA9EC; color: #3C3489; }
+  .actor.f { background: #E1F5EE; border-color: #5DCAA5; color: #085041; }
+  .actor.a { background: #FAECE7; border-color: #F0997B; color: #712B13; }
+  .actor.d { background: #FAEEDA; border-color: #FAC775; color: #633806; }
+
+  /* Steps */
+  .steps { display: flex; flex-direction: column; }
+
+  .step { display: flex; gap: 0; align-items: stretch; }
+
+  .actor-col {
+    width: 110px; min-width: 110px;
+    display: flex; flex-direction: column; align-items: center;
+    padding-top: 16px; flex-shrink: 0;
+  }
+  .actor-badge {
+    font-size: 10px; font-weight: 600;
+    padding: 4px 10px; border-radius: 12px;
+    text-align: center; white-space: nowrap; border: 1px solid;
+  }
+  .actor-badge.u { background: #EEEDFE; border-color: #AFA9EC; color: #3C3489; }
+  .actor-badge.f { background: #E1F5EE; border-color: #5DCAA5; color: #085041; }
+  .actor-badge.a { background: #FAECE7; border-color: #F0997B; color: #712B13; }
+  .actor-badge.d { background: #FAEEDA; border-color: #FAC775; color: #633806; }
+  .actor-line { flex: 1; width: 2px; background: #e0dfd8; margin: 4px 0; }
+
+  .step-right {
+    flex: 1; padding: 0 0 0 16px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .step-spacer { height: 16px; }
+
+  .step-card {
+    border-radius: 12px; padding: 14px 18px;
+    border: 1px solid; position: relative;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .step-num {
+    position: absolute; top: -11px; left: 16px;
+    background: #fff; padding: 1px 8px;
+    font-size: 11px; font-weight: 600; color: #888780;
+    border: 1px solid #d3d1c7; border-radius: 8px;
+  }
+  .step-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .step-desc { font-size: 13px; color: #5f5e5a; line-height: 1.6; }
+
+  .card-u { background: #EEEDFE; border-color: #AFA9EC; }
+  .card-u .step-title { color: #3C3489; }
+  .card-f { background: #E1F5EE; border-color: #5DCAA5; }
+  .card-f .step-title { color: #085041; }
+  .card-a { background: #FAECE7; border-color: #F0997B; }
+  .card-a .step-title { color: #712B13; }
+  .card-d { background: #FAEEDA; border-color: #FAC775; }
+  .card-d .step-title { color: #633806; }
+  .card-ok { background: #EAF3DE; border-color: #97C459; }
+  .card-ok .step-title { color: #27500A; }
+  .card-err { background: #FCEBEB; border-color: #F09595; }
+  .card-err .step-title { color: #791F1F; }
+
+  /* Arrow */
+  .step-arrow {
+    display: flex; align-items: center;
+    padding-left: calc(110px + 16px + 16px);
+  }
+  .step-arrow svg { opacity: .35; }
+
+  /* Fork */
+  .fork-wrap { padding-left: calc(110px + 16px); }
+  .fork { display: flex; gap: 10px; flex-wrap: wrap; }
+  .fork-branch {
+    flex: 1; min-width: 180px;
+    border-radius: 10px; padding: 12px 16px;
+    border: 1px solid; font-size: 13px; line-height: 1.6;
+  }
+  .fork-label { font-size: 11px; font-weight: 700; margin-bottom: 5px; opacity: .75; }
+  .fork-yes { background: #EAF3DE; border-color: #97C459; color: #27500A; }
+  .fork-no  { background: #FCEBEB; border-color: #F09595; color: #791F1F; }
+
+  /* Loop badge */
+  .loop-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; padding: 5px 14px; border-radius: 16px;
+    background: #FAEEDA; border: 1px dashed #BA7517;
+    color: #633806; margin-bottom: 10px; font-weight: 500;
+  }
+
+  /* Atomic box */
+  .atomic-steps span {
+    display: flex; align-items: flex-start; gap: 8px;
+    margin-bottom: 5px; font-size: 13px; color: #5f5e5a;
+  }
+  .atomic-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #BA7517; color: #fff;
+    font-size: 10px; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+  }
+
+  .gap-s { height: 10px; }
+
+  /* Footer */
+  .footer {
+    text-align: center; padding: 32px;
+    font-size: 12px; color: #b4b2a9;
+  }
+
+  @media (max-width: 500px) {
+    .header { padding: 16px; }
+    .main { padding: 20px 16px 48px; }
+    .actor-col { width: 80px; min-width: 80px; }
+    .step-arrow { padding-left: calc(80px + 16px + 12px); }
+    .fork-wrap { padding-left: calc(80px + 16px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">🗂️</div>
+  <div>
+    <div class="header-title">POS System — Flow การทำงาน</div>
+    <div class="header-sub">3 Flow หลัก: เปิดร้าน · เพิ่มสินค้า · ขายหน้าร้าน</div>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="tabs">
+    <div class="tab on" data-t="0" onclick="show(0)">🏪 Flow 1 — เปิดร้านใหม่</div>
+    <div class="tab" data-t="1" onclick="show(1)">📦 Flow 2 — เพิ่มสินค้า</div>
+    <div class="tab" data-t="2" onclick="show(2)">💳 Flow 3 — ขายหน้าร้าน</div>
+  </div>
+
+  <!-- ══════════ FLOW 1 ══════════ -->
+  <div class="panel on" id="p0">
+    <div class="flow-title">🏪 เปิดร้านใหม่ (Onboarding)</div>
+    <div class="flow-sub">เจ้าของร้านสมัครเปิดร้านครั้งแรก — ระบบสร้าง account และรหัสร้าน (tenant) ให้อัตโนมัติ</div>
+    <div class="actors">
+      <div class="actor u">👤 เจ้าของร้าน</div>
+      <div class="actor a">⚙️ API / Auth</div>
+      <div class="actor d">🗄️ ฐานข้อมูล</div>
+      <div class="actor f">🖥️ หน้าจอระบบ</div>
+    </div>
+
+    <div class="steps">
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge u">เจ้าของร้าน</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-u"><div class="step-num">ขั้น 1</div>
+            <div class="step-title">กดปุ่ม "สมัครเปิดร้าน"</div>
+            <div class="step-desc">กรอกอีเมล และรหัสผ่าน แล้วกดยืนยัน</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge a">API / Auth</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-a"><div class="step-num">ขั้น 2</div>
+            <div class="step-title">ตรวจสอบความถูกต้อง</div>
+            <div class="step-desc">ระบบเช็คว่าอีเมลถูกฟอร์แมต และยังไม่มีในระบบ</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="gap-s"></div>
+      <div class="fork-wrap">
+        <div class="fork">
+          <div class="fork-branch fork-no"><div class="fork-label">❌ ถ้าข้อมูลผิด</div>ส่ง error กลับ → ผู้ใช้แก้ไขแล้วส่งใหม่</div>
+          <div class="fork-branch fork-yes"><div class="fork-label">✅ ถ้าถูกต้อง</div>ไปขั้นถัดไป → สร้าง account</div>
+        </div>
+      </div>
+      <div class="gap-s"></div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge a">API / Auth</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-a"><div class="step-num">ขั้น 3</div>
+            <div class="step-title">สร้างไอดีผู้ใช้ (user_id)</div>
+            <div class="step-desc">เข้ารหัสรหัสผ่าน และออก token ให้</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge d">ฐานข้อมูล</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-d"><div class="step-num">ขั้น 4</div>
+            <div class="step-title">สร้างรหัสร้าน (tenant_id) + ผูกสิทธิ์ Admin</div>
+            <div class="step-desc">บันทึกข้อมูลผู้ใช้ สร้าง workspace ของร้านนี้โดยเฉพาะ และกำหนดให้ผู้สมัครเป็น Admin คนแรก</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge f">หน้าจอ</div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-ok"><div class="step-num">ขั้น 5 — จบ</div>
+            <div class="step-title">✅ พาเข้าหน้า Dashboard</div>
+            <div class="step-desc">ร้านพร้อมใช้งาน — สามารถเริ่มเพิ่มสินค้าได้ทันที</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════ FLOW 2 ══════════ -->
+  <div class="panel" id="p1">
+    <div class="flow-title">📦 เพิ่มสินค้าเข้าระบบ (Back-Office)</div>
+    <div class="flow-sub">Admin กรอกข้อมูลสินค้าใหม่ — ระบบเช็คสิทธิ์ก่อนบันทึกทุกครั้ง</div>
+    <div class="actors">
+      <div class="actor u">👤 Admin</div>
+      <div class="actor a">⚙️ API / Auth</div>
+      <div class="actor d">🗄️ ฐานข้อมูล</div>
+      <div class="actor f">🖥️ หน้าจอระบบ</div>
+    </div>
+
+    <div class="steps">
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge u">Admin</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-u"><div class="step-num">ขั้น 1</div>
+            <div class="step-title">กดปุ่ม "เพิ่มสินค้าใหม่"</div>
+            <div class="step-desc">กรอก ชื่อสินค้า / ราคา / จำนวนสต็อก แล้วกดบันทึก</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge a">API / Auth</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-a"><div class="step-num">ขั้น 2</div>
+            <div class="step-title">เช็คว่าเป็น Admin หรือเปล่า?</div>
+            <div class="step-desc">ดู token ของผู้ใช้ — ถ้าไม่ใช่ Admin จะโดนปฏิเสธทันที</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="gap-s"></div>
+      <div class="fork-wrap">
+        <div class="fork">
+          <div class="fork-branch fork-no"><div class="fork-label">❌ ถ้าไม่ใช่ Admin</div>หยุดทันที — แสดงข้อความ "ไม่มีสิทธิ์เข้าถึง"</div>
+          <div class="fork-branch fork-yes"><div class="fork-label">✅ ถ้าเป็น Admin</div>ผ่าน — ส่งข้อมูลสินค้าไปบันทึกต่อ</div>
+        </div>
+      </div>
+      <div class="gap-s"></div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge d">ฐานข้อมูล</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-d"><div class="step-num">ขั้น 3</div>
+            <div class="step-title">บันทึกสินค้าพร้อมผูก tenant_id อัตโนมัติ</div>
+            <div class="step-desc">ระบบแนบรหัสร้านไปกับสินค้าเองเลย — ไม่ต้องให้ Admin กรอก ป้องกันสินค้าร้านหนึ่งปนกับอีกร้าน</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge f">หน้าจอ</div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-ok"><div class="step-num">ขั้น 4 — จบ</div>
+            <div class="step-title">✅ รายการสินค้าอัปเดตบนหน้าจอทันที</div>
+            <div class="step-desc">สินค้าใหม่โผล่ในลิสต์ พร้อมขายผ่าน POS ได้เลย</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════ FLOW 3 ══════════ -->
+  <div class="panel" id="p2">
+    <div class="flow-title">💳 ขายหน้าร้าน (Core POS)</div>
+    <div class="flow-sub">พนักงานเปิด POS เลือกสินค้า และชำระเงิน — ระบบบันทึกทุกอย่างพร้อมกันแบบ atomic</div>
+    <div class="actors">
+      <div class="actor u">👤 พนักงาน</div>
+      <div class="actor f">🖥️ หน้าจอ POS</div>
+      <div class="actor d">🗄️ ฐานข้อมูล</div>
+    </div>
+
+    <div class="steps">
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge u">พนักงาน</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-u"><div class="step-num">ขั้น 1</div>
+            <div class="step-title">เปิดหน้าจอ POS</div>
+            <div class="step-desc">ระบบดึงสินค้าของร้านตัวเองมาแสดง (กรองด้วย tenant_id อัตโนมัติ)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge f">หน้าจอ POS</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-f"><div class="step-num">ขั้น 2</div>
+            <div class="step-title">แสดงรายการสินค้าทั้งหมด</div>
+            <div class="step-desc">โหลดมาครั้งเดียวตอนเปิด — พร้อมกดเลือกได้เลย</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge u">พนักงาน</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="loop-badge">🔄 วนซ้ำได้เรื่อยๆ จนกว่าจะพร้อมชำระ</div>
+          <div class="step-card card-u"><div class="step-num">ขั้น 3</div>
+            <div class="step-title">กดเลือกสินค้าลงตะกร้า</div>
+            <div class="step-desc">กดเพิ่ม / ลด จำนวนได้ — หน้าจอคำนวณยอดรวมใหม่ทันทีโดยไม่รีโหลดหน้า</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge u">พนักงาน</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-u"><div class="step-num">ขั้น 4</div>
+            <div class="step-title">กดชำระเงิน + เลือกวิธีจ่าย</div>
+            <div class="step-desc">เงินสด / บัตร / QR — แล้วระบบส่งข้อมูลไปบันทึก</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge d">ฐานข้อมูล</div><div class="actor-line"></div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-d"><div class="step-num">ขั้น 5</div>
+            <div class="step-title">บันทึก 3 อย่างพร้อมกัน (Atomic Transaction)</div>
+            <div class="step-desc">
+              <div class="atomic-steps">
+                <span><span class="atomic-num">1</span>บันทึกหัวบิล (เลขบิล, วันที่, ยอดรวม, วิธีจ่าย)</span>
+                <span><span class="atomic-num">2</span>บันทึกรายการสินค้าที่ขาย</span>
+                <span><span class="atomic-num">3</span>ตัดสต็อกสินค้าออก</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="gap-s"></div>
+      <div class="fork-wrap">
+        <div class="fork">
+          <div class="fork-branch fork-no">
+            <div class="fork-label">❌ ถ้าบันทึกไม่สำเร็จ</div>
+            ยกเลิกทั้ง 3 อย่างพร้อมกัน (Rollback) — ไม่มีข้อมูลค้างกลางคัน แล้วแจ้งเตือน Error
+          </div>
+          <div class="fork-branch fork-yes">
+            <div class="fork-label">✅ ถ้าบันทึกสำเร็จครบ</div>
+            Commit — ยืนยันข้อมูลทั้งหมด ไปขั้นถัดไป
+          </div>
+        </div>
+      </div>
+      <div class="gap-s"></div>
+
+      <div class="step-arrow"><svg width="12" height="22"><line x1="6" y1="0" x2="6" y2="15" stroke="#888780" stroke-width="1.5"/><polygon points="0,15 12,15 6,22" fill="#888780"/></svg></div>
+
+      <div class="step">
+        <div class="actor-col"><div class="actor-badge f">หน้าจอ POS</div></div>
+        <div class="step-right"><div class="step-spacer"></div>
+          <div class="step-card card-ok"><div class="step-num">ขั้น 6 — จบ</div>
+            <div class="step-title">✅ แสดงใบเสร็จ + เคลียร์ตะกร้าเป็น 0</div>
+            <div class="step-desc">พร้อมรับลูกค้าคนต่อไปได้ทันที</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">กูสร้างเอง ละ กูแอค · เปิดใช้งานได้ใน Browser ทุกตัว ไม่ต้องติดตั้งอะไรเพิ่ม</div>
+
+<script>
+function show(i) {
+  document.querySelectorAll('.tab').forEach((t, j) => t.classList.toggle('on', i === j));
+  document.querySelectorAll('.panel').forEach((p, j) => p.classList.toggle('on', i === j));
+}
+</script>
+</body>
+</html>
